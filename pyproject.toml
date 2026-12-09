@@ -1,0 +1,15 @@
+[project]
+name = "steam-game-success"
+version = "0.1.0"
+description = "Which kinds of games succeed at each development scale? Multimodal success prediction from Steam store pages."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "datasets>=2.19",
+    "pandas>=2.2",
+    "pyarrow>=15",
+    "requests>=2.32",
+    "matplotlib>=3.8",
+]
+
+# PyTorch, transformers, gradio etc. get added later with `uv add` once modeling starts.
