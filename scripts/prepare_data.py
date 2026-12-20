@@ -61,6 +61,17 @@ AAA_RE = re.compile(r"\b(" + "|".join(re.escape(p) for p in AAA_PUBLISHERS) + r"
 
 ADULT_TAGS = {"nudity", "sexual content", "hentai", "nsfw"}
 
+# Steam also sells software. An app with one of these genres and no actual game genre is dropped.
+SOFTWARE_GENRES = {
+    "accounting", "web publishing", "video production", "game development", "utilities",
+    "animation & modeling", "design & illustration", "software training", "photo editing",
+    "education", "audio production",
+}
+GAME_GENRES = {
+    "action", "adventure", "rpg", "strategy", "simulation", "casual", "sports", "racing",
+    "massively multiplayer",
+}
+
 FIELDS = {
     "appid": ["AppID", "app_id"],
     "name": ["Name"],
@@ -144,7 +155,12 @@ def build_table(df: pd.DataFrame, max_games: int | None) -> pd.DataFrame:
     snapshot = df["release_dt"].max()
     cutoff = snapshot - pd.Timedelta(days=RECENT_DAYS)
     labels = (df["genres"] + df["tags"]).map(lambda xs: {x.lower() for x in xs})
+    genre_set = df["genres"].map(lambda xs: {x.lower() for x in xs})
+    is_software = genre_set.map(lambda s: bool(s & SOFTWARE_GENRES) and not (s & GAME_GENRES))
+    print(f"Software apps (non-games) dropped: {is_software.sum():,}")
     keep = (
+        ~is_software
+        &
         (df["reviews_total"] >= MIN_REVIEWS)
         & df["release_dt"].notna()
         & (df["release_year"] >= MIN_YEAR)
