@@ -16,6 +16,7 @@ dependencies = [
     "transformers>=5.27.0",
     "scikit-learn>=1.9.1",
     "scipy>=1.17.1",
+    "gradio>=6.34.0",
 ]
 
 # PyTorch, transformers, gradio etc. get added later with `uv add` once modeling starts.

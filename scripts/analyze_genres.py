@@ -1,0 +1,193 @@
+"""Answer the project question: which kinds of games succeed at each development scale?
+
+Part A - Steam genres by tier. For each tier, rank genres by mean success_pct (0.5 = an
+         average game *for that tier and year*), with bootstrap 95% confidence intervals.
+Part B - Learned "genres". Cluster the text-model embeddings (KMeans), name each cluster by
+         the user tags most over-represented in it, and rank clusters by tier the same way.
+Part C - Model comparison with bootstrap 95% CIs on the test set, overall and per tier.
+
+    uv run python scripts/analyze_genres.py
+    uv run python scripts/analyze_genres.py --clusters 15 --min-games 30
+
+Outputs: outputs/analysis/ (CSV tables, PNG charts, summary.md)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from scipy.stats import spearmanr
+from sklearn.cluster import KMeans
+
+from common import RESULTS, TIERS, load_games
+
+OUT = Path("outputs/analysis")
+TIER_LABEL = {"aaa": "AAA (big publishers)", "mid": "Mid-size", "indie": "Indie"}
+BLUE, GRAY, TEXT2 = "#257de0", "#b0b0b0", "#666666"
+SEED = 0
+
+
+def boot_ci(values: np.ndarray, stat=np.mean, n_boot: int = 1000, rng=None) -> tuple[float, float]:
+    rng = rng or np.random.default_rng(SEED)
+    idx = rng.integers(0, len(values), size=(n_boot, len(values)))
+    stats = np.array([stat(values[i]) for i in idx])
+    return float(np.percentile(stats, 2.5)), float(np.percentile(stats, 97.5))
+
+
+def rank_groups(df: pd.DataFrame, group_col: str, min_games: int) -> pd.DataFrame:
+    """Mean success_pct, hit rate and CI for each (tier, group) with enough games."""
+    rows, rng = [], np.random.default_rng(SEED)
+    for (tier, group), g in df.groupby(["tier", group_col]):
+        if len(g) < min_games:
+            continue
+        y = g["success_pct"].to_numpy()
+        lo, hi = boot_ci(y, rng=rng)
+        rows.append({"tier": tier, group_col: group, "games": len(g), "mean_success": y.mean(),
+                     "ci_low": lo, "ci_high": hi, "hit_rate": g["hit"].mean(),
+                     "median_reviews": g["reviews_total"].median()})
+    res = pd.DataFrame(rows)
+    res["rank_in_tier"] = res.groupby("tier")["mean_success"].rank(ascending=False, method="min").astype(int)
+    return res.sort_values(["tier", "rank_in_tier"])
+
+
+def plot_ranking(table: pd.DataFrame, group_col: str, title: str, path: Path) -> None:
+    """One panel per tier: horizontal dot + CI per group, sorted, 0.5 reference line."""
+    tiers = [t for t in TIERS if t in set(table["tier"])]
+    fig, axes = plt.subplots(1, len(tiers), figsize=(5.2 * len(tiers), 0.5 + 0.34 * table.groupby("tier").size().max()),
+                             squeeze=False, sharex=True)
+    for ax, tier in zip(axes[0], tiers):
+        t = table[table["tier"] == tier].sort_values("mean_success")
+        y = np.arange(len(t))
+        ax.hlines(y, t["ci_low"], t["ci_high"], color=GRAY, linewidth=2)
+        ax.plot(t["mean_success"], y, "o", color=BLUE, markersize=8, markeredgecolor="white", markeredgewidth=1.5)
+        ax.axvline(0.5, color=TEXT2, linewidth=1, linestyle=(0, (3, 3)))
+        ax.set_yticks(y, [f"{n}  (n={c:,})" for n, c in zip(t[group_col], t["games"])], fontsize=9)
+        ax.set_title(TIER_LABEL[tier], fontsize=11, loc="left")
+        ax.set_xlabel("mean success percentile within tier (0.5 = typical)", fontsize=9, color=TEXT2)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.tick_params(colors=TEXT2)
+        ax.grid(axis="x", color="#ececec", linewidth=0.8)
+        ax.set_axisbelow(True)
+    fig.suptitle(title, x=0.01, ha="left", fontsize=13)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def name_clusters(df: pd.DataFrame, labels: np.ndarray, top: int = 4) -> dict[int, str]:
+    """Label each cluster by the user tags with the highest lift (cluster share / overall share)."""
+    overall = Counter(t for tags in df["tags"] for t in set(tags))
+    n_all = len(df)
+    names = {}
+    for c in sorted(set(labels)):
+        sub = df["tags"][labels == c]
+        cnt = Counter(t for tags in sub for t in set(tags))
+        scored = [(cnt[t] / len(sub)) / (overall[t] / n_all) for t in cnt]
+        cands = [(s, t) for s, t in zip(scored, cnt)
+                 if cnt[t] >= max(10, 0.15 * len(sub)) and t.lower() != "indie"]  # indie is a tier
+        best = [t for _, t in sorted(cands, reverse=True)[:top]]
+        names[c] = " / ".join(best) if best else f"cluster {c}"
+    return names
+
+
+def model_comparison(n_boot: int = 1000) -> pd.DataFrame:
+    rows, rng = [], np.random.default_rng(SEED)
+    for d in sorted(RESULTS.glob("*/test_predictions.parquet")):
+        name = d.parent.name
+        if name in {"smoke", "tiny_test"}:
+            continue
+        p = pd.read_parquet(d)
+        for tier in ["all"] + TIERS:
+            g = p if tier == "all" else p[p["tier"] == tier]
+            if len(g) < 10:
+                continue
+            y, yhat = g["success_pct"].to_numpy(), g["pred"].to_numpy()
+            idx = rng.integers(0, len(g), size=(n_boot, len(g)))
+            boots = [spearmanr(y[i], yhat[i]).statistic for i in idx]
+            rows.append({"model": name, "tier": tier, "n": len(g),
+                         "spearman": spearmanr(y, yhat).statistic,
+                         "ci_low": np.nanpercentile(boots, 2.5), "ci_high": np.nanpercentile(boots, 97.5)})
+    return pd.DataFrame(rows)
+
+
+def md_table(df: pd.DataFrame, cols: list[str], floatfmt: str = "{:.3f}") -> str:
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    for _, r in df[cols].iterrows():
+        lines.append("| " + " | ".join(floatfmt.format(v) if isinstance(v, float) else f"{v:,}" if isinstance(v, (int, np.integer)) else str(v)
+                                       for v in r.values) + " |")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--text-name", default="text_distilbert")
+    ap.add_argument("--clusters", type=int, default=15)
+    ap.add_argument("--min-games", type=int, default=30, help="minimum games per (tier, group) to rank it")
+    args = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    df = load_games().reset_index(drop=True)
+    md = ["# Which kinds of games succeed at each development scale?\n",
+          f"{len(df):,} games. success_pct is a game's review-count percentile among games of the same "
+          "tier and release year, so 0.5 is typical *for that tier*. Intervals are bootstrap 95% CIs.\n"]
+
+    # Part A: Steam genres by tier
+    gen = df.explode("genres").dropna(subset=["genres"]).rename(columns={"genres": "genre"})
+    genre_rank = rank_groups(gen, "genre", args.min_games)
+    genre_rank.to_csv(OUT / "genre_rank_by_tier.csv", index=False)
+    plot_ranking(genre_rank, "genre", "Steam genres: success by development tier", OUT / "genre_rank_by_tier.png")
+    md.append("## A. Steam genres by tier\n")
+    for tier in TIERS:
+        t = genre_rank[genre_rank["tier"] == tier]
+        md += [f"### {TIER_LABEL[tier]}\n",
+               md_table(t, ["rank_in_tier", "genre", "games", "mean_success", "ci_low", "ci_high", "hit_rate"]), ""]
+
+    # Part B: learned clusters from the text embeddings
+    emb_path = Path("outputs/embeddings") / f"{args.text_name}.npy"
+    if emb_path.exists():
+        emb = np.load(emb_path)
+        ids = pd.read_parquet(emb_path.with_name(f"{args.text_name}_index.parquet"))["appid"].to_numpy()
+        emb = emb[pd.Series(np.arange(len(ids)), index=ids).loc[df["appid"]].to_numpy()]
+        emb = emb / np.linalg.norm(emb, axis=1, keepdims=True).clip(min=1e-8)
+        labels = KMeans(n_clusters=args.clusters, n_init=10, random_state=SEED).fit_predict(emb)
+        names = name_clusters(df, labels)
+        df["cluster"] = [names[c] for c in labels]
+        df[["appid", "name", "tier", "cluster"]].to_csv(OUT / "game_clusters.csv", index=False)
+        clus_rank = rank_groups(df, "cluster", args.min_games)
+        clus_rank.to_csv(OUT / "cluster_rank_by_tier.csv", index=False)
+        plot_ranking(clus_rank, "cluster", "Learned clusters (text embeddings): success by tier",
+                     OUT / "cluster_rank_by_tier.png")
+        md += ["## B. Learned clusters by tier\n",
+               "Clusters come from the fine-tuned text model's embeddings and are named by their most "
+               "over-represented user tags. The embeddings were trained to predict success, so clusters "
+               "group games by style *and* by success-related language.\n"]
+        for tier in TIERS:
+            t = clus_rank[clus_rank["tier"] == tier]
+            md += [f"### {TIER_LABEL[tier]}\n",
+                   md_table(t, ["rank_in_tier", "cluster", "games", "mean_success", "ci_low", "ci_high"]), ""]
+    else:
+        print(f"[skip] {emb_path} not found: run train_text.py first for Part B.")
+
+    # Part C: model comparison
+    comp = model_comparison()
+    if len(comp):
+        comp.to_csv(OUT / "model_comparison.csv", index=False)
+        md += ["## C. Model comparison (test set, Spearman with 95% CI)\n",
+               md_table(comp, ["model", "tier", "n", "spearman", "ci_low", "ci_high"]), ""]
+
+    (OUT / "summary.md").write_text("\n".join(md), encoding="utf-8")
+    print("\n".join(md))
+    print(f"\nSaved tables and charts to {OUT}/")
+
+
+if __name__ == "__main__":
+    main()
