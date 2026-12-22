@@ -1,0 +1,43 @@
+tier,cluster,games,median_reviews,ci_low,ci_high
+aaa,Co-op shooters,321,18062.0,14406.4,22368.0
+aaa,Comedy games,43,2747.0,596.0,3183.924999999999
+aaa,Cozy casual,37,360.0,201.0,770.0
+aaa,Hidden object,40,363.0,280.0,563.8749999999997
+aaa,Management sims,38,2464.0,1621.0,6254.5
+aaa,Online multiplayer,110,3623.0,2915.0,6185.724999999999
+aaa,Retro arcade,90,992.0,692.5,1772.0
+aaa,Roguelikes,151,1255.0,907.9,1827.0
+aaa,Romance visual novels,64,672.5,350.85,969.7749999999997
+aaa,Story adventures,74,2312.5,1656.0,4641.0
+aaa,Survival crafting,138,14202.0,12441.6625,19773.5
+aaa,War games,268,1558.0,1194.0,1969.8125
+indie,Co-op shooters,363,2150.0,1820.9,2734.0
+indie,Comedy games,1500,214.0,194.0,231.0
+indie,Cozy casual,1840,102.0,98.0,106.0
+indie,Dating sims,272,173.0,137.7375,215.0
+indie,Hard platformers,1912,114.5,108.0,119.5
+indie,Hidden object,1951,124.0,117.0,131.0
+indie,Horror exploration,1683,212.0,193.0,225.0
+indie,Management sims,1221,298.0,266.475,343.04999999999995
+indie,Online multiplayer,1511,520.0,466.0,573.5749999999999
+indie,Retro arcade,1686,175.5,163.5,189.7625
+indie,Roguelikes,1764,182.0,170.2375,199.0
+indie,Romance visual novels,640,197.0,174.7125,221.2625
+indie,Story adventures,1778,296.5,271.7375,322.0
+indie,Survival crafting,1451,825.0,734.425,900.1499999999999
+indie,War games,305,229.0,201.0,294.0
+mid,Co-op shooters,537,2666.0,2091.0,3386.525
+mid,Comedy games,281,170.0,154.0,199.52499999999998
+mid,Cozy casual,542,101.0,94.5,108.0
+mid,Dating sims,122,146.5,125.0,182.5
+mid,Hard platformers,277,122.0,106.0,137.0
+mid,Hidden object,409,107.0,98.0,118.52499999999998
+mid,Horror exploration,174,180.5,140.0,235.5
+mid,Management sims,278,304.0,245.475,386.8874999999999
+mid,Online multiplayer,537,466.0,392.0,585.5499999999995
+mid,Retro arcade,433,172.0,143.0,189.52499999999998
+mid,Roguelikes,521,144.0,130.0,169.52499999999998
+mid,Romance visual novels,283,229.0,166.0,284.525
+mid,Story adventures,365,290.0,257.0,371.0
+mid,Survival crafting,443,1165.0,925.0,1493.3249999999994
+mid,War games,467,268.0,230.0,331.0

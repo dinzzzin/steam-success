@@ -2,6 +2,8 @@
 
 26,956 games. success_pct is a game's review-count percentile among games of the same tier and release year, so 0.5 is typical *for that tier*. Intervals are bootstrap 95% CIs.
 
+Because success is ranked within each tier, it compares styles inside a tier, not tiers with each other. On the absolute scale (median total reviews per game, a proxy for units sold): AAA (big publishers) 3,110, Mid-size 236, Indie 203. See genre_reviews_by_tier.png and cluster_reviews_by_tier.png.
+
 ## A. Steam genres by tier
 
 ### AAA (big publishers)

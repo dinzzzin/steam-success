@@ -23,6 +23,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker  # noqa: F401  (log-axis tick labels)
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
@@ -83,17 +84,28 @@ CLUSTER_LABELS = {
 TIER_STYLE = {"aaa": ("#257de0", "o"), "mid": ("#f47230", "s"), "indie": ("#00b894", "D")}
 
 
-def plot_ranking(table: pd.DataFrame, group_col: str, title: str, path: Path) -> None:
-    """One row per group (labelled once), one dot + 95% CI per tier, 0.5 reference line.
+def plot_ranking(table: pd.DataFrame, group_col: str, title: str, path: Path) -> list[str]:
+    """Within-tier success percentile: one row per group, one dot + 95% CI per tier.
 
     Rows are sorted by the indie mean (the largest tier), so a tier whose dot sits left or right
     of the others is where that group does unusually badly or well *for that scale*.
+    Returns the row order so the absolute chart can reuse it.
     """
     tiers = [t for t in TIERS if t in set(table["tier"])]
     order = (table.pivot_table(index=group_col, columns="tier", values="mean_success")
              .reindex(columns=tiers))
     sort_key = order["indie"] if "indie" in order else order.mean(axis=1)
     groups = sort_key.fillna(order.mean(axis=1)).sort_values().index.tolist()
+    plot_dots(table, group_col, groups, "mean_success", "ci_low", "ci_high", title, path,
+              "mean success percentile within tier  (0.5 = typical for that tier; bars = 95% CI)",
+              ref=0.5)
+    return groups
+
+
+def plot_dots(table, group_col, groups, value, lo, hi, title, path, xlabel, ref=None, log=False):
+    """Shared dot-and-interval chart: one row per group, one dot per tier."""
+    tiers = [t for t in TIERS if t in set(table["tier"])]
+    table = table[table[group_col].isin(groups)]
     ypos = {g: i for i, g in enumerate(groups)}
     offsets = dict(zip(tiers, np.linspace(-0.25, 0.25, len(tiers))))
 
@@ -104,14 +116,22 @@ def plot_ranking(table: pd.DataFrame, group_col: str, title: str, path: Path) ->
         color, marker = TIER_STYLE[tier]
         t = table[table["tier"] == tier]
         y = np.array([ypos[g] for g in t[group_col]]) + offsets[tier]
-        ax.hlines(y, t["ci_low"], t["ci_high"], color=color, linewidth=2, alpha=0.45, zorder=2)
-        ax.plot(t["mean_success"], y, marker, color=color, markersize=8, markeredgecolor="white",
+        ax.hlines(y, t[lo], t[hi], color=color, linewidth=2, alpha=0.45, zorder=2)
+        ax.plot(t[value], y, marker, color=color, markersize=8, markeredgecolor="white",
                 markeredgewidth=1.5, linestyle="none", label=TIER_LABEL[tier], zorder=3)
-    ax.axvline(0.5, color=TEXT2, linewidth=1, linestyle=(0, (3, 3)), zorder=1)
+    if ref is not None:
+        ax.axvline(ref, color=TEXT2, linewidth=1, linestyle=(0, (3, 3)), zorder=1)
+    if log:
+        ax.set_xscale("log")
+        lo_v, hi_v = table[lo].min(), table[hi].max()
+        ticks = [t for t in (50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000)
+                 if lo_v / 1.5 <= t <= hi_v * 1.5]
+        ax.xaxis.set_major_locator(matplotlib.ticker.FixedLocator(ticks))
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax.set_yticks(range(len(groups)), groups, fontsize=10)
     ax.set_ylim(-0.6, len(groups) - 0.4)
-    ax.set_xlabel("mean success percentile within tier  (0.5 = typical for that tier; bars = 95% CI)",
-                  fontsize=9, color=TEXT2)
+    ax.set_xlabel(xlabel, fontsize=9, color=TEXT2)
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.tick_params(colors=TEXT2, length=0)
     ax.grid(axis="x", color="#e4e4e4", linewidth=0.8)
@@ -121,6 +141,19 @@ def plot_ranking(table: pd.DataFrame, group_col: str, title: str, path: Path) ->
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+def median_reviews(df: pd.DataFrame, group_col: str, min_games: int) -> pd.DataFrame:
+    """Absolute scale: median total reviews per (tier, group), with a bootstrap 95% CI."""
+    rows, rng = [], np.random.default_rng(SEED)
+    for (tier, group), g in df.groupby(["tier", group_col]):
+        if len(g) < min_games:
+            continue
+        r = g["reviews_total"].to_numpy(float)
+        lo, hi = boot_ci(r, stat=np.median, n_boot=500, rng=rng)
+        rows.append({"tier": tier, group_col: group, "games": len(g),
+                     "median_reviews": float(np.median(r)), "ci_low": lo, "ci_high": hi})
+    return pd.DataFrame(rows)
 
 
 def name_clusters(df: pd.DataFrame, labels: np.ndarray, top: int = 4) -> dict[int, str]:
@@ -178,13 +211,25 @@ def main() -> None:
     df = load_games().reset_index(drop=True)
     md = ["# Which kinds of games succeed at each development scale?\n",
           f"{len(df):,} games. success_pct is a game's review-count percentile among games of the same "
-          "tier and release year, so 0.5 is typical *for that tier*. Intervals are bootstrap 95% CIs.\n"]
+          "tier and release year, so 0.5 is typical *for that tier*. Intervals are bootstrap 95% CIs.\n",
+          "Because success is ranked within each tier, it compares styles inside a tier, not tiers "
+          "with each other. On the absolute scale (median total reviews per game, a proxy for units "
+          "sold): " + ", ".join(f"{TIER_LABEL[t]} {df.loc[df['tier'] == t, 'reviews_total'].median():,.0f}"
+                               for t in TIERS) +
+          ". See genre_reviews_by_tier.png and cluster_reviews_by_tier.png.\n"]
 
     # Part A: Steam genres by tier
     gen = df.explode("genres").dropna(subset=["genres"]).rename(columns={"genres": "genre"})
     genre_rank = rank_groups(gen, "genre", args.min_games)
     genre_rank.to_csv(OUT / "genre_rank_by_tier.csv", index=False)
-    plot_ranking(genre_rank, "genre", "Steam genres: success by development tier", OUT / "genre_rank_by_tier.png")
+    genre_order = plot_ranking(genre_rank, "genre", "Steam genres: success by development tier",
+                               OUT / "genre_rank_by_tier.png")
+    genre_abs = median_reviews(gen, "genre", args.min_games)
+    genre_abs.to_csv(OUT / "genre_reviews_by_tier.csv", index=False)
+    plot_dots(genre_abs, "genre", genre_order, "median_reviews", "ci_low", "ci_high",
+              "Steam genres: median review count by tier (absolute scale)", OUT / "genre_reviews_by_tier.png",
+              "median total reviews per game, log scale  (reviews ≈ proxy for units sold; bars = 95% CI)",
+              log=True)
     md.append("## A. Steam genres by tier\n")
     for tier in TIERS:
         t = genre_rank[genre_rank["tier"] == tier]
@@ -209,8 +254,15 @@ def main() -> None:
         clus_rank.to_csv(OUT / "cluster_rank_by_tier.csv", index=False)
         key = tags_of.reset_index().rename(columns={"cluster_tags": "most over-represented tags"})
         key["games"] = key["cluster"].map(df["cluster"].value_counts())
-        plot_ranking(clus_rank, "cluster", "Learned clusters (text embeddings): success by tier",
-                     OUT / "cluster_rank_by_tier.png")
+        clus_order = plot_ranking(clus_rank, "cluster", "Learned clusters (text embeddings): success by tier",
+                                  OUT / "cluster_rank_by_tier.png")
+        clus_abs = median_reviews(df, "cluster", args.min_games)
+        clus_abs.to_csv(OUT / "cluster_reviews_by_tier.csv", index=False)
+        plot_dots(clus_abs, "cluster", clus_order, "median_reviews", "ci_low", "ci_high",
+                  "Learned clusters: median review count by tier (absolute scale)",
+                  OUT / "cluster_reviews_by_tier.png",
+                  "median total reviews per game, log scale  (reviews ≈ proxy for units sold; bars = 95% CI)",
+                  log=True)
         md += ["## B. Learned clusters by tier\n",
                "Clusters come from the fine-tuned text model's embeddings and are named by their most "
                "over-represented user tags. The embeddings were trained to predict success, so clusters "
