@@ -56,62 +56,82 @@
 
 Clusters come from the fine-tuned text model's embeddings and are named by their most over-represented user tags. The embeddings were trained to predict success, so clusters group games by style *and* by success-related language.
 
+Cluster key (short label = what the tags describe):
+
+| cluster | most over-represented tags | games |
+|---|---|---|
+| Co-op shooters | Classic / Co-op / Third Person / FPS | 1,221 |
+| Comedy games | Comedy / Funny / Arcade / Platformer | 1,824 |
+| Cozy casual | Relaxing / Family Friendly / Casual / Arcade | 2,419 |
+| Dating sims | Drama / Dating Sim / Visual Novel / Anime | 394 |
+| Hard platformers | Arcade / Platformer / Difficult / Casual | 2,204 |
+| Hidden object | Hidden Object / Mystery / Visual Novel / Psychological Horror | 2,400 |
+| Horror exploration | Walking Simulator / Mystery / Psychological Horror / Point & Click | 1,878 |
+| Management sims | Economy / City Builder / Management / Life Sim | 1,537 |
+| Online multiplayer | PvP / Multiplayer / Free to Play / Online Co-Op | 2,158 |
+| Retro arcade | Arcade / Free to Play / Multiplayer / Retro | 2,209 |
+| Roguelikes | Rogue-lite / Rogue-like / Fantasy / RPG | 2,436 |
+| Romance visual novels | Romance / Drama / Visual Novel / Anime | 987 |
+| Story adventures | Mystery / Point & Click / Dark / Story Rich | 2,217 |
+| Survival crafting | Base-Building / Crafting / Open World / Survival | 2,032 |
+| War games | World War II / Wargame / Military / War | 1,040 |
+
 ### AAA (big publishers)
 
 | rank_in_tier | cluster | games | mean_success | ci_low | ci_high |
 |---|---|---|---|---|---|
-| 1 | Classic / Co-op / Third Person / FPS | 321 | 0.736 | 0.714 | 0.757 |
-| 2 | Base-Building / Crafting / Open World / Survival | 138 | 0.711 | 0.673 | 0.748 |
-| 3 | PvP / Multiplayer / Free to Play / Online Co-Op | 110 | 0.559 | 0.509 | 0.602 |
-| 4 | Economy / City Builder / Management / Life Sim | 38 | 0.490 | 0.412 | 0.574 |
-| 5 | Mystery / Point & Click / Dark / Story Rich | 74 | 0.483 | 0.421 | 0.543 |
-| 6 | World War II / Wargame / Military / War | 268 | 0.424 | 0.393 | 0.452 |
-| 7 | Comedy / Funny / Arcade / Platformer | 43 | 0.384 | 0.315 | 0.454 |
-| 8 | Rogue-lite / Rogue-like / Fantasy / RPG | 151 | 0.368 | 0.331 | 0.407 |
-| 9 | Arcade / Free to Play / Multiplayer / Retro | 90 | 0.361 | 0.315 | 0.413 |
-| 10 | Romance / Drama / Visual Novel / Anime | 64 | 0.276 | 0.221 | 0.330 |
-| 11 | Relaxing / Family Friendly / Casual / Arcade | 37 | 0.222 | 0.163 | 0.291 |
-| 12 | Hidden Object / Mystery / Visual Novel / Psychological Horror | 40 | 0.192 | 0.144 | 0.244 |
+| 1 | Co-op shooters | 321 | 0.736 | 0.713 | 0.757 |
+| 2 | Survival crafting | 138 | 0.711 | 0.671 | 0.749 |
+| 3 | Online multiplayer | 110 | 0.559 | 0.515 | 0.603 |
+| 4 | Management sims | 38 | 0.490 | 0.415 | 0.565 |
+| 5 | Story adventures | 74 | 0.483 | 0.419 | 0.544 |
+| 6 | War games | 268 | 0.424 | 0.393 | 0.452 |
+| 7 | Comedy games | 43 | 0.384 | 0.315 | 0.459 |
+| 8 | Roguelikes | 151 | 0.368 | 0.329 | 0.406 |
+| 9 | Retro arcade | 90 | 0.361 | 0.315 | 0.411 |
+| 10 | Romance visual novels | 64 | 0.276 | 0.223 | 0.331 |
+| 11 | Cozy casual | 37 | 0.222 | 0.158 | 0.285 |
+| 12 | Hidden object | 40 | 0.192 | 0.144 | 0.242 |
 
 ### Mid-size
 
 | rank_in_tier | cluster | games | mean_success | ci_low | ci_high |
 |---|---|---|---|---|---|
-| 1 | Classic / Co-op / Third Person / FPS | 537 | 0.801 | 0.785 | 0.816 |
-| 2 | Base-Building / Crafting / Open World / Survival | 443 | 0.714 | 0.691 | 0.736 |
-| 3 | PvP / Multiplayer / Free to Play / Online Co-Op | 537 | 0.609 | 0.586 | 0.631 |
-| 4 | Economy / City Builder / Management / Life Sim | 278 | 0.551 | 0.520 | 0.580 |
-| 5 | Mystery / Point & Click / Dark / Story Rich | 365 | 0.531 | 0.503 | 0.557 |
-| 6 | World War II / Wargame / Military / War | 467 | 0.497 | 0.471 | 0.520 |
-| 7 | Romance / Drama / Visual Novel / Anime | 283 | 0.480 | 0.449 | 0.509 |
-| 8 | Walking Simulator / Mystery / Psychological Horror / Point & Click | 174 | 0.442 | 0.402 | 0.483 |
-| 9 | Comedy / Funny / Arcade / Platformer | 281 | 0.438 | 0.407 | 0.468 |
-| 10 | Drama / Dating Sim / Visual Novel / Anime | 122 | 0.428 | 0.384 | 0.472 |
-| 11 | Arcade / Free to Play / Multiplayer / Retro | 433 | 0.425 | 0.401 | 0.448 |
-| 12 | Rogue-lite / Rogue-like / Fantasy / RPG | 521 | 0.423 | 0.400 | 0.445 |
-| 13 | Arcade / Platformer / Difficult / Casual | 277 | 0.352 | 0.321 | 0.381 |
-| 14 | Hidden Object / Mystery / Visual Novel / Psychological Horror | 409 | 0.332 | 0.308 | 0.355 |
-| 15 | Relaxing / Family Friendly / Casual / Arcade | 542 | 0.307 | 0.286 | 0.325 |
+| 1 | Co-op shooters | 537 | 0.801 | 0.785 | 0.818 |
+| 2 | Survival crafting | 443 | 0.714 | 0.691 | 0.735 |
+| 3 | Online multiplayer | 537 | 0.609 | 0.587 | 0.630 |
+| 4 | Management sims | 278 | 0.551 | 0.520 | 0.581 |
+| 5 | Story adventures | 365 | 0.531 | 0.502 | 0.558 |
+| 6 | War games | 467 | 0.497 | 0.471 | 0.520 |
+| 7 | Romance visual novels | 283 | 0.480 | 0.451 | 0.513 |
+| 8 | Horror exploration | 174 | 0.442 | 0.403 | 0.480 |
+| 9 | Comedy games | 281 | 0.438 | 0.406 | 0.468 |
+| 10 | Dating sims | 122 | 0.428 | 0.383 | 0.473 |
+| 11 | Retro arcade | 433 | 0.425 | 0.402 | 0.451 |
+| 12 | Roguelikes | 521 | 0.423 | 0.400 | 0.446 |
+| 13 | Hard platformers | 277 | 0.352 | 0.325 | 0.380 |
+| 14 | Hidden object | 409 | 0.332 | 0.309 | 0.355 |
+| 15 | Cozy casual | 542 | 0.307 | 0.287 | 0.327 |
 
 ### Indie
 
 | rank_in_tier | cluster | games | mean_success | ci_low | ci_high |
 |---|---|---|---|---|---|
-| 1 | Classic / Co-op / Third Person / FPS | 363 | 0.813 | 0.791 | 0.833 |
-| 2 | Base-Building / Crafting / Open World / Survival | 1,451 | 0.720 | 0.708 | 0.733 |
-| 3 | PvP / Multiplayer / Free to Play / Online Co-Op | 1,511 | 0.645 | 0.632 | 0.658 |
-| 4 | Economy / City Builder / Management / Life Sim | 1,221 | 0.575 | 0.560 | 0.592 |
-| 5 | Mystery / Point & Click / Dark / Story Rich | 1,778 | 0.570 | 0.557 | 0.583 |
-| 6 | World War II / Wargame / Military / War | 305 | 0.504 | 0.468 | 0.534 |
-| 7 | Comedy / Funny / Arcade / Platformer | 1,500 | 0.503 | 0.490 | 0.517 |
-| 8 | Walking Simulator / Mystery / Psychological Horror / Point & Click | 1,683 | 0.498 | 0.484 | 0.511 |
-| 9 | Romance / Drama / Visual Novel / Anime | 640 | 0.495 | 0.474 | 0.516 |
-| 10 | Drama / Dating Sim / Visual Novel / Anime | 272 | 0.479 | 0.448 | 0.511 |
-| 11 | Rogue-lite / Rogue-like / Fantasy / RPG | 1,764 | 0.470 | 0.457 | 0.484 |
-| 12 | Arcade / Free to Play / Multiplayer / Retro | 1,686 | 0.460 | 0.447 | 0.472 |
-| 13 | Hidden Object / Mystery / Visual Novel / Psychological Horror | 1,951 | 0.397 | 0.386 | 0.408 |
-| 14 | Arcade / Platformer / Difficult / Casual | 1,912 | 0.369 | 0.358 | 0.380 |
-| 15 | Relaxing / Family Friendly / Casual / Arcade | 1,840 | 0.348 | 0.337 | 0.359 |
+| 1 | Co-op shooters | 363 | 0.813 | 0.793 | 0.835 |
+| 2 | Survival crafting | 1,451 | 0.720 | 0.707 | 0.734 |
+| 3 | Online multiplayer | 1,511 | 0.645 | 0.630 | 0.658 |
+| 4 | Management sims | 1,221 | 0.575 | 0.559 | 0.590 |
+| 5 | Story adventures | 1,778 | 0.570 | 0.558 | 0.584 |
+| 6 | War games | 305 | 0.504 | 0.469 | 0.535 |
+| 7 | Comedy games | 1,500 | 0.503 | 0.488 | 0.516 |
+| 8 | Horror exploration | 1,683 | 0.498 | 0.485 | 0.511 |
+| 9 | Romance visual novels | 640 | 0.495 | 0.474 | 0.516 |
+| 10 | Dating sims | 272 | 0.479 | 0.447 | 0.510 |
+| 11 | Roguelikes | 1,764 | 0.470 | 0.457 | 0.482 |
+| 12 | Retro arcade | 1,686 | 0.460 | 0.447 | 0.472 |
+| 13 | Hidden object | 1,951 | 0.397 | 0.386 | 0.409 |
+| 14 | Hard platformers | 1,912 | 0.369 | 0.357 | 0.380 |
+| 15 | Cozy casual | 1,840 | 0.348 | 0.337 | 0.360 |
 
 ## C. Model comparison (test set, Spearman with 95% CI)
 

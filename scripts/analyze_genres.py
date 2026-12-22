@@ -59,6 +59,26 @@ def rank_groups(df: pd.DataFrame, group_col: str, min_games: int) -> pd.DataFram
     return res.sort_values(["tier", "rank_in_tier"])
 
 
+# Short hand-picked labels for the auto-named clusters (KMeans is seeded, so the auto names are
+# stable). A cluster not listed here keeps its auto name. Re-check this if --clusters changes.
+CLUSTER_LABELS = {
+    "Classic / Co-op / Third Person / FPS": "Co-op shooters",
+    "Base-Building / Crafting / Open World / Survival": "Survival crafting",
+    "PvP / Multiplayer / Free to Play / Online Co-Op": "Online multiplayer",
+    "Economy / City Builder / Management / Life Sim": "Management sims",
+    "Mystery / Point & Click / Dark / Story Rich": "Story adventures",
+    "World War II / Wargame / Military / War": "War games",
+    "Comedy / Funny / Arcade / Platformer": "Comedy games",
+    "Walking Simulator / Mystery / Psychological Horror / Point & Click": "Horror exploration",
+    "Romance / Drama / Visual Novel / Anime": "Romance visual novels",
+    "Drama / Dating Sim / Visual Novel / Anime": "Dating sims",
+    "Rogue-lite / Rogue-like / Fantasy / RPG": "Roguelikes",
+    "Arcade / Free to Play / Multiplayer / Retro": "Retro arcade",
+    "Hidden Object / Mystery / Visual Novel / Psychological Horror": "Hidden object",
+    "Arcade / Platformer / Difficult / Casual": "Hard platformers",
+    "Relaxing / Family Friendly / Casual / Arcade": "Cozy casual",
+}
+
 # Categorical slots 1-3 of the validated default palette; marker shape is the secondary encoding.
 TIER_STYLE = {"aaa": ("#257de0", "o"), "mid": ("#f47230", "s"), "indie": ("#00b894", "D")}
 
@@ -180,16 +200,23 @@ def main() -> None:
         emb = emb / np.linalg.norm(emb, axis=1, keepdims=True).clip(min=1e-8)
         labels = KMeans(n_clusters=args.clusters, n_init=10, random_state=SEED).fit_predict(emb)
         names = name_clusters(df, labels)
-        df["cluster"] = [names[c] for c in labels]
-        df[["appid", "name", "tier", "cluster"]].to_csv(OUT / "game_clusters.csv", index=False)
+        df["cluster_tags"] = [names[c] for c in labels]
+        df["cluster"] = df["cluster_tags"].map(lambda n: CLUSTER_LABELS.get(n, n))
+        df[["appid", "name", "tier", "cluster", "cluster_tags"]].to_csv(OUT / "game_clusters.csv", index=False)
+        tags_of = df.drop_duplicates("cluster").set_index("cluster")["cluster_tags"]
         clus_rank = rank_groups(df, "cluster", args.min_games)
+        clus_rank["top_tags"] = clus_rank["cluster"].map(tags_of)
         clus_rank.to_csv(OUT / "cluster_rank_by_tier.csv", index=False)
+        key = tags_of.reset_index().rename(columns={"cluster_tags": "most over-represented tags"})
+        key["games"] = key["cluster"].map(df["cluster"].value_counts())
         plot_ranking(clus_rank, "cluster", "Learned clusters (text embeddings): success by tier",
                      OUT / "cluster_rank_by_tier.png")
         md += ["## B. Learned clusters by tier\n",
                "Clusters come from the fine-tuned text model's embeddings and are named by their most "
                "over-represented user tags. The embeddings were trained to predict success, so clusters "
-               "group games by style *and* by success-related language.\n"]
+               "group games by style *and* by success-related language.\n",
+               "Cluster key (short label = what the tags describe):\n",
+               md_table(key.sort_values("cluster"), ["cluster", "most over-represented tags", "games"]), ""]
         for tier in TIERS:
             t = clus_rank[clus_rank["tier"] == tier]
             md += [f"### {TIER_LABEL[tier]}\n",
