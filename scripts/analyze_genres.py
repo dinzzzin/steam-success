@@ -59,25 +59,45 @@ def rank_groups(df: pd.DataFrame, group_col: str, min_games: int) -> pd.DataFram
     return res.sort_values(["tier", "rank_in_tier"])
 
 
+# Categorical slots 1-3 of the validated default palette; marker shape is the secondary encoding.
+TIER_STYLE = {"aaa": ("#257de0", "o"), "mid": ("#f47230", "s"), "indie": ("#00b894", "D")}
+
+
 def plot_ranking(table: pd.DataFrame, group_col: str, title: str, path: Path) -> None:
-    """One panel per tier: horizontal dot + CI per group, sorted, 0.5 reference line."""
+    """One row per group (labelled once), one dot + 95% CI per tier, 0.5 reference line.
+
+    Rows are sorted by the indie mean (the largest tier), so a tier whose dot sits left or right
+    of the others is where that group does unusually badly or well *for that scale*.
+    """
     tiers = [t for t in TIERS if t in set(table["tier"])]
-    fig, axes = plt.subplots(1, len(tiers), figsize=(5.2 * len(tiers), 0.5 + 0.34 * table.groupby("tier").size().max()),
-                             squeeze=False, sharex=True)
-    for ax, tier in zip(axes[0], tiers):
-        t = table[table["tier"] == tier].sort_values("mean_success")
-        y = np.arange(len(t))
-        ax.hlines(y, t["ci_low"], t["ci_high"], color=GRAY, linewidth=2)
-        ax.plot(t["mean_success"], y, "o", color=BLUE, markersize=8, markeredgecolor="white", markeredgewidth=1.5)
-        ax.axvline(0.5, color=TEXT2, linewidth=1, linestyle=(0, (3, 3)))
-        ax.set_yticks(y, [f"{n}  (n={c:,})" for n, c in zip(t[group_col], t["games"])], fontsize=9)
-        ax.set_title(TIER_LABEL[tier], fontsize=11, loc="left")
-        ax.set_xlabel("mean success percentile within tier (0.5 = typical)", fontsize=9, color=TEXT2)
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.tick_params(colors=TEXT2)
-        ax.grid(axis="x", color="#ececec", linewidth=0.8)
-        ax.set_axisbelow(True)
-    fig.suptitle(title, x=0.01, ha="left", fontsize=13)
+    order = (table.pivot_table(index=group_col, columns="tier", values="mean_success")
+             .reindex(columns=tiers))
+    sort_key = order["indie"] if "indie" in order else order.mean(axis=1)
+    groups = sort_key.fillna(order.mean(axis=1)).sort_values().index.tolist()
+    ypos = {g: i for i, g in enumerate(groups)}
+    offsets = dict(zip(tiers, np.linspace(-0.25, 0.25, len(tiers))))
+
+    fig, ax = plt.subplots(figsize=(11, 1.4 + 0.42 * len(groups)))
+    for i in range(0, len(groups), 2):  # light banding to guide the eye across a row
+        ax.axhspan(i - 0.5, i + 0.5, color="#f6f6f6", zorder=0)
+    for tier in tiers:
+        color, marker = TIER_STYLE[tier]
+        t = table[table["tier"] == tier]
+        y = np.array([ypos[g] for g in t[group_col]]) + offsets[tier]
+        ax.hlines(y, t["ci_low"], t["ci_high"], color=color, linewidth=2, alpha=0.45, zorder=2)
+        ax.plot(t["mean_success"], y, marker, color=color, markersize=8, markeredgecolor="white",
+                markeredgewidth=1.5, linestyle="none", label=TIER_LABEL[tier], zorder=3)
+    ax.axvline(0.5, color=TEXT2, linewidth=1, linestyle=(0, (3, 3)), zorder=1)
+    ax.set_yticks(range(len(groups)), groups, fontsize=10)
+    ax.set_ylim(-0.6, len(groups) - 0.4)
+    ax.set_xlabel("mean success percentile within tier  (0.5 = typical for that tier; bars = 95% CI)",
+                  fontsize=9, color=TEXT2)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.tick_params(colors=TEXT2, length=0)
+    ax.grid(axis="x", color="#e4e4e4", linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(tiers), frameon=False, fontsize=10)
+    fig.suptitle(title, x=0.01, ha="left", fontsize=13, y=0.995)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
