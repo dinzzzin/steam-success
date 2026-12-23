@@ -1,4 +1,4 @@
-# What kinds of games succeed at each development scale?
+# Games success at development scale
 
 Applied Deep Learning project. Using ~27k Steam games, I predict how successful a game is
 *relative to games made at the same scale* (AAA, mid-size, indie) from its store page text and
@@ -12,7 +12,18 @@ images, then rank which genres and learned "styles" of game do best in each tier
 - Steam *user tags* are not used as model inputs: players add them, so popular games collect more,
   which would leak the label.
 
-## Setup
+## Quick start: run the demo (about 5 minutes)
+
+```bash
+uv sync
+uv run python scripts/download_models.py   # trained models + data from the GitHub release (~400 MB)
+uv run python app.py                        # open the local URL it prints
+```
+
+The first run of the demo also downloads DistilBERT and CLIP from Hugging Face.
+Results and charts are already in `outputs/analysis/` and `outputs/results/`.
+
+## Rebuild everything from scratch
 
 ```bash
 uv sync
